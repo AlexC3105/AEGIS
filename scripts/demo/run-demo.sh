@@ -350,9 +350,15 @@ verify_db() {
 out=$(verify_db "$G/intact.db" --checkpoint "$RET/checkpoint.json" --config-dir "$CFG") && rc=0 || rc=$?
 expect "G.1 intact copy against the retained checkpoint" "exit=0 valid=true" "exit=$rc valid=$(jval valid "$out")"
 
+before=$(sqlite3 "$G/modified.db" "SELECT hex(event_bytes) FROM audit_log WHERE idx = 2;")
 trig=$(sqlite3 "$G/modified.db" "UPDATE audit_log SET event_bytes = event_bytes || X'20' WHERE idx = 2;" 2>&1) && rc=0 || rc=$?
-expect "G.2 append-only trigger blocks an UPDATE" "exit=1 audit_log is append-only" \
-    "exit=$rc $(printf '%s' "$trig" | grep -o 'audit_log is append-only' | head -n 1)"
+after=$(sqlite3 "$G/modified.db" "SELECT hex(event_bytes) FROM audit_log WHERE idx = 2;")
+# The sqlite3 shell's exit code for a trigger abort differs by build (1 on macOS, 19 on
+# Linux), so the check requires a non-zero exit, the trigger message and an unchanged row.
+blocked=$([ "$rc" -ne 0 ] && echo nonzero || echo zero)
+unchanged=$([ "$before" = "$after" ] && echo unchanged || echo changed)
+expect "G.2 append-only trigger blocks an UPDATE" "exit=nonzero row=unchanged audit_log is append-only" \
+    "exit=$blocked row=$unchanged $(printf '%s' "$trig" | grep -o 'audit_log is append-only' | head -n 1)"
 echo "      Insider case: someone with write access to the database file can drop the triggers."
 echo "      The harness does that on a COPY to show what the hash chain and the checkpoint detect."
 sqlite3 "$G/modified.db" "DROP TRIGGER audit_log_no_update; UPDATE audit_log SET event_bytes = event_bytes || X'20' WHERE idx = 2;"
