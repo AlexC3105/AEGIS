@@ -228,10 +228,10 @@ The categories below are kept apart on purpose. Only the first and the last can 
 | --- | --- | --- |
 | Bundled tests in this edition | `cargo test --workspace --locked` across crypto-core, aegis-uniffi, the demo backend security suite, the console, partner-sim and device-sim | `105` tests passing |
 | Bundled demonstration harness | `scripts/demo/run-demo.sh`, Scenarios A to G | `32` checks, 0 mismatches |
-| Bundled Android tests | JVM unit tests in debug and release variants, Android lint | `40 (each of debug and release)` tests, lint `0` errors |
+| Bundled Android tests | JVM unit tests in debug and release variants, Android lint | `40` tests in each of the debug and release variants (2 host UniFFI tests run only when a desktop JNA dispatch library is configured and are skipped otherwise), lint `0` errors |
 | Browser checks | Headless Chrome drives Scenarios A, B, C, E and F in the console and runs axe-core | `92` checks, `0` serious or critical axe violations in `13` states |
 | Review probes | AI-assisted reviews in separate sessions with runtime probes against this edition. Probe scripts are not included. | `One review session: no P0 or P1 findings. One P2 and four P3 findings were corrected or documented.` |
-| Hosted CI | `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners | pending the first hosted run |
+| Hosted CI | `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners | Run 46196051843 passed all three jobs on commit `13ebea3`. The first run, 46194600399, failed because a harness check compared a platform-specific sqlite3 exit code, which was then corrected. |
 
 Concurrency tests in the demo backend suite print one-line `DEMO|...` summaries with measured counts, for example
 concurrent replay of one challenge (`20 decisions, 300 replay denials, 0 server errors`) and revocation racing verification (`80 rounds, 0 verified after a committed revocation, 0 server errors`).
