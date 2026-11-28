@@ -1,0 +1,181 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token. The workflow needs no secrets, deploys nothing and publishes nothing.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: 1.95.0
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+# Actions are pinned to full commit SHAs, verified against the tags in the official repositories
+# (gh api repos/<owner>/<repo>/git/ref/tags/<tag>). The tag is noted for updates.
+
+jobs:
+  rust:
+    name: Rust workspace and demonstration harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+      - name: Ensure the sqlite3 command line tool (used by the harness)
+        run: command -v sqlite3 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3; }
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy, warnings are errors
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Workspace tests
+        run: cargo test --workspace --locked
+      # Scenarios A to G with aegis-demo-backend, the partner harness, the simulated device and
+      # the audit verifier. Keys and tokens are synthetic and live in a mktemp directory.
+      - name: Demonstration harness
+        run: scripts/demo/run-demo.sh
+
+  console:
+    name: Partner console browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AXE_VERSION: 4.14.1
+      # npm view axe-core@4.14.1 dist.integrity
+      AXE_INTEGRITY: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.23.5
+          package-manager-cache: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      # axe-core is not a dependency of the repository. The tarball is fetched into a temporary
+      # directory and checked against the pinned integrity value before it is used.
+      - name: Fetch and verify axe-core
+        run: |
+          axe_dir="$(mktemp -d)"
+          (cd "$axe_dir" && npm pack "axe-core@${AXE_VERSION}" --ignore-scripts --silent >/dev/null)
+          tarball="$axe_dir/axe-core-${AXE_VERSION}.tgz"
+          actual="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+          if [ "$actual" != "$AXE_INTEGRITY" ]; then
+            echo "axe-core integrity mismatch: $actual" >&2
+            exit 1
+          fi
+          tar -xzf "$tarball" -C "$axe_dir" package/axe.min.js
+          echo "AXE_JS=$axe_dir/package/axe.min.js" >> "$GITHUB_ENV"
+      - name: Browser check (headless Chrome, axe-core)
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          evidence="$(mktemp -d)"
+          echo "Evidence directory: $evidence"
+          services/partner-console/e2e/run-console-check.sh "$AXE_JS" "$evidence"
+
+  android:
+    name: Android build, unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 27.1.12297006
+      CARGO_NDK_VERSION: 4.1.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Rust with Android targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: Android SDK packages from the runner image, NDK installed if absent
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -f "$sdk/ndk/$NDK_VERSION/source.properties" ]; then
+            yes | "$sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null || true
+          fi
+          if [ ! -d "$sdk/platforms/android-34" ]; then
+            yes | "$sdkmanager" --install "platforms;android-34" >/dev/null || true
+          fi
+          test -f "$sdk/ndk/$NDK_VERSION/source.properties"
+          test -d "$sdk/platforms/android-34"
+          echo "ANDROID_SDK_DIR=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$sdk/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk --version "$CARGO_NDK_VERSION"
+      # Synthetic trust anchor from a fresh init-dev in a temporary directory. Only the public key,
+      # key id and issuer reach local.properties. The private key and tokens stay in the temp dir.
+      - name: Write local.properties from synthetic values
+        run: |
+          cfg="$(mktemp -d)/cfg"
+          cargo run --locked --quiet -p aegis-demo-backend --bin aegis-demo-backend -- init-dev --dir "$cfg" >/dev/null
+          pubkey="$(jq -r .public_key_hex "$cfg/backend-public.json")"
+          kid="$(jq -r .kid "$cfg/backend-public.json")"
+          issuer="$(jq -r .issuer "$cfg/backend-public.json")"
+          {
+            echo "sdk.dir=$ANDROID_SDK_DIR"
+            echo "aegis.backend.url=http://10.0.2.2:8080"
+            echo "aegis.backend.pubkey=$pubkey"
+            echo "aegis.backend.kid=$kid"
+            echo "aegis.issuer=$issuer"
+            echo "aegis.allowed.profiles=strict"
+          } > apps/android-app/local.properties
+          echo "Pinned synthetic kid: $kid"
+      - name: Generate Kotlin bindings
+        run: ./apps/android-app/scripts/generate-kotlin-bindings.sh
+      - name: Build native libraries
+        run: ./apps/android-app/scripts/build-uniffi-android.sh
+      - name: Unit tests, lint, debug and release builds
+        working-directory: apps/android-app
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      # The app is a device client only. Partner and admin routes and partner credential names must
+      # not appear in the release dex. The device route check is a positive control for the scan.
+      - name: Release dex scan
+        working-directory: apps/android-app
+        run: |
+          apk="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          test -n "$apk"
+          dex_dir="$(mktemp -d)"
+          unzip -q "$apk" 'classes*.dex' -d "$dex_dir"
+          grep -a -q -F '/v1/device/assertions' "$dex_dir"/classes*.dex
+          found=0
+          for s in /v1/enrollments /v1/challenges/request /v1/assertions/verify /v1/links/ /v1/admin partner_token partners.json admin-token; do
+            if grep -a -q -F -- "$s" "$dex_dir"/classes*.dex; then
+              echo "release dex contains $s" >&2
+              found=1
+            fi
+          done
+          exit "$found"
+      # Both APKs must carry the native UniFFI library for every configured ABI, so a failed
+      # native build can never ship an app that crashes at its first cryptographic call.
+      - name: Native library check
+        working-directory: apps/android-app
+        run: |
+          for apk in $(find app/build/outputs/apk -name '*.apk'); do
+            n="$(unzip -l "$apk" | grep -c 'lib/.*/libaegis_uniffi.so' || true)"
+            echo "$apk has $n native libraries"
+            test "$n" -eq 3
+          done

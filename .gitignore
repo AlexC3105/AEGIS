@@ -1,0 +1,23 @@
+# Build output
+target/
+**/build/
+.gradle/
+.kotlin/
+# Local configuration and generated files
+apps/android-app/local.properties
+apps/android-app/app/src/main/jniLibs/
+apps/android-app/app/src/main/kotlin/uniffi/
+# Never commit development keys, tokens or databases
+*.ed25519
+admin-token
+partners.json
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+node_modules/

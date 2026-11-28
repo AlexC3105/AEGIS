@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEGIS partner console</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top">
+  <div class="top-inner">
+    <h1>AEGIS partner console</h1>
+    <p class="sub">Local development console on loopback. Synthetic partners and synthetic users only. No money moves.</p>
+    <dl class="cfg" id="cfg" aria-label="Console configuration">
+      <div><dt>Accepted profiles</dt><dd id="cfg-profiles">Loading</dd></div>
+      <div><dt>Pinned key id</dt><dd id="cfg-kid">Loading</dd></div>
+      <div><dt>Issuer</dt><dd id="cfg-issuer">Loading</dd></div>
+      <div><dt>Backend</dt><dd id="cfg-backend">Loading</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div id="demo-banner" class="demo-banner" role="status" hidden>
+  <p id="banner-demo"><strong>Demonstration profile: portfolio-demo-v1.</strong> The current assertion was issued under the demonstration profile. Hardware is not verified and user verification is not proven. A verified outcome here is a demonstration result, not a production approval.</p>
+  <p id="banner-rejected" hidden><strong>Assertion rejected by this console.</strong> It did not pass verification in this context, so it is neither a demonstration result nor an approval. Any signed value below is shown for inspection only and is not used.</p>
+</div>
+
+<main id="main">
+  <div class="cols">
+    <section class="panel" aria-labelledby="partner-h">
+      <h2 id="partner-h">Partner actions</h2>
+      <fieldset class="partner-pick">
+        <legend>Synthetic partner</legend>
+        <div id="partner-options" class="radios"><p class="muted">Loading partners</p></div>
+      </fieldset>
+
+      <form id="enroll-form" class="card" novalidate>
+        <h3>Enrollment code</h3>
+        <p class="hint">Creates a single-use code for a synthetic user. Give the code to the simulated device.</p>
+        <label for="enroll-user">User id (32 hexadecimal characters)</label>
+        <div class="row">
+          <input id="enroll-user" name="user" autocomplete="off" spellcheck="false" inputmode="text" pattern="[0-9a-fA-F]{32}" required aria-describedby="enroll-user-hint">
+          <button type="button" id="new-user" class="secondary">New synthetic user id</button>
+        </div>
+        <p id="enroll-user-hint" class="hint">Example 00112233445566778899aabbccddeeff</p>
+        <button type="submit">Create enrollment code</button>
+        <div id="enroll-out" class="out" aria-live="polite"></div>
+      </form>
+
+      <form id="challenge-form" class="card" novalidate>
+        <h3>Issue challenge</h3>
+        <label for="ch-user">User id</label>
+        <input id="ch-user" name="user" autocomplete="off" spellcheck="false" required>
+        <label for="ch-device">Device id</label>
+        <input id="ch-device" name="device" autocomplete="off" spellcheck="false" required>
+        <label for="ch-type">Intent type</label>
+        <select id="ch-type" name="type">
+          <option value="payment">Payment</option>
+          <option value="atm_withdrawal">ATM withdrawal</option>
+          <option value="card_unlock">Card unlock</option>
+          <option value="step_up">Step-up sign-in</option>
+        </select>
+        <div class="row two" id="amount-row">
+          <div>
+            <label for="ch-amount">Amount in minor units</label>
+            <input id="ch-amount" name="amount" inputmode="numeric" value="2500" aria-describedby="ch-amount-hint">
+            <p id="ch-amount-hint" class="hint">2500 with USD is 25.00 USD</p>
+          </div>
+          <div>
+            <label for="ch-currency">Currency</label>
+            <select id="ch-currency" name="currency">
+              <option>USD</option>
+              <option>EUR</option>
+              <option>GBP</option>
+              <option>JPY</option>
+            </select>
+          </div>
+        </div>
+        <label for="ch-party">Party</label>
+        <input id="ch-party" name="party" value="Synthetic Coffee Shop" maxlength="64" required>
+        <button type="submit">Issue challenge</button>
+        <div id="challenge-err" class="out" aria-live="polite"></div>
+      </form>
+
+      <form id="lookup-form" class="card" novalidate>
+        <h3>Fetch a result by challenge id</h3>
+        <p class="hint">Looks up the challenge for the selected partner only.</p>
+        <label for="lookup-id">Challenge id</label>
+        <input id="lookup-id" name="id" autocomplete="off" spellcheck="false" required>
+        <button type="submit">Fetch result</button>
+      </form>
+
+      <form id="suspend-form" class="card" novalidate>
+        <h3>Suspend this partner's link</h3>
+        <p class="hint">Stops the selected partner from challenging the device. Other partners are not affected.</p>
+        <label for="suspend-device">Device id</label>
+        <input id="suspend-device" name="device" autocomplete="off" spellcheck="false" required>
+        <button type="submit" class="secondary">Suspend link</button>
+        <div id="suspend-out" class="out" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="result-h">
+      <h2 id="result-h">Challenge and assertion</h2>
+      <div id="result" aria-live="polite">
+        <p class="muted">No challenge yet. Issue a challenge or fetch one by id.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel operator" aria-labelledby="op-h">
+    <h2 id="op-h">Local demo operator</h2>
+    <p class="op-note">These actions use the local administrator credential held by the console server. They are operator actions for this local demonstration and are not partner capabilities.</p>
+    <div class="op-grid">
+      <form id="status-form" class="card" novalidate>
+        <h3>Device status</h3>
+        <label for="status-device">Device id</label>
+        <input id="status-device" name="device" autocomplete="off" spellcheck="false" required>
+        <button type="submit">Show device status</button>
+        <div id="status-out" class="out" aria-live="polite"></div>
+      </form>
+
+      <form id="revoke-form" class="card" novalidate>
+        <h3>Revoke device</h3>
+        <p class="hint">Revocation is a lifecycle state and is terminal. It is not a trust outcome.</p>
+        <label for="revoke-device">Device id</label>
+        <input id="revoke-device" name="device" autocomplete="off" spellcheck="false" required>
+        <label for="revoke-reason">Reason</label>
+        <input id="revoke-reason" name="reason" value="operator demonstration" maxlength="64" required>
+        <div class="check">
+          <input type="checkbox" id="revoke-confirm" required>
+          <label for="revoke-confirm">I understand revocation cannot be undone</label>
+        </div>
+        <button type="submit" class="danger">Revoke device</button>
+        <div id="revoke-out" class="out" aria-live="polite"></div>
+      </form>
+
+      <div class="card">
+        <h3>Audit chain</h3>
+        <div class="btns">
+          <button type="button" id="audit-verify">Verify audit chain</button>
+          <button type="button" id="audit-tail" class="secondary">Show audit tail</button>
+        </div>
+        <div id="audit-out" class="out" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h3>Checkpoints</h3>
+        <p class="hint" id="cp-dir">Retained in the console state directory</p>
+        <div class="btns">
+          <button type="button" id="cp-new">Retrieve and retain checkpoint</button>
+          <button type="button" id="cp-compare" class="secondary">Compare retained checkpoints</button>
+        </div>
+        <div id="cp-out" class="out" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <p>Local demonstration only. Hardware assurance is unverified in this edition.</p>
+</footer>
+</body>
+</html>

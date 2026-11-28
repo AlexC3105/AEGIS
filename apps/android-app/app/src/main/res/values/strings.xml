@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AEGIS</string>
+
+    <string name="screen_enrollment">Enrollment</string>
+    <string name="screen_device_status">Device status</string>
+    <string name="screen_challenge_approval">Approve</string>
+    <string name="screen_revocation">Revoke device</string>
+
+    <!-- Release builds accept only a strong biometric. -->
+    <string name="prompt_title_biometric">Confirm with biometric</string>
+    <!-- Debug builds also accept the device PIN, pattern or password, so the prompt must not claim biometric. -->
+    <string name="prompt_title_device_lock">Confirm with biometric or device credential</string>
+    <string name="prompt_subtitle_enroll">Prove possession of the new AEGIS device key</string>
+    <string name="prompt_subtitle_approve">Sign this AEGIS approval</string>
+    <string name="prompt_subtitle_revoke">Sign the revocation of this device</string>
+    <string name="prompt_negative">Cancel</string>
+</resources>

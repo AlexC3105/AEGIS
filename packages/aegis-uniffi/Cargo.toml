@@ -1,0 +1,37 @@
+[package]
+name = "aegis-uniffi"
+version = "0.1.0"
+description = "Narrow uniffi-rs bridge for AEGIS clients (Kotlin/Android, future Swift/iOS)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "aegis_uniffi"
+# - "lib" so `cargo test` and intra-workspace consumers can use the API
+# - "cdylib" so Android/iOS can dlopen the produced .so / .dylib via uniffi's JNI / FFI glue
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+# Thin bindgen entry point so the bindgen version is pinned to the runtime uniffi
+# version. Invoke via: `cargo run --bin uniffi-bindgen generate ...`
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+aegis-crypto-core.workspace = true
+uniffi = { workspace = true, features = ["cli"] }
+ed25519-dalek.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+rand_core = { workspace = true }
+p256 = { workspace = true }
