@@ -44,7 +44,7 @@ cargo test --locked -p aegis-demo-backend -- --nocapture 2>&1 | grep '^DEMO|'
 
 | Test | Shape | Recorded result |
 | --- | --- | --- |
-| Concurrent replay | 20 rounds of 16 simultaneous submissions of one signed body | `20 decisions, 300 replay denials, 0 server errors` |
+| Concurrent replay | 20 rounds of 16 simultaneous submissions of one signed body (320 submissions) | `20 decisions, 300 replay denials, 0 server errors` |
 | Revocation and verification race, admin | 40 rounds | `0 inconsistent rounds, 0 server errors` |
 | Revocation and verification race, device-signed | 40 rounds | `0 inconsistent rounds, 0 server errors` |
 
@@ -118,5 +118,7 @@ Recorded hosted runs:
 | 46194600399 | `b3dd50d` | failed | A harness check compared the sqlite3 exit code, which is 1 on macOS and 19 on Linux. The check now requires a non-zero exit, the trigger message and an unchanged row. |
 | 46196051843 | `13ebea3` | passed | All three jobs |
 | 46197367886 | `9d58bb5` | failed | The browser check gave Chrome only 10 s to publish its DevTools port on a cold runner. The wait is now up to 60 s with a clear error. Product code was unchanged. |
+| 46198297739 | `3b850b3` | cancelled | Superseded automatically by the next push |
+| 46198351368 | `c4c5c4f` | passed | All three jobs |
 
 The badge in the README shows the result for the latest commit.

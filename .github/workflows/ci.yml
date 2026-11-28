@@ -169,13 +169,30 @@ jobs:
             fi
           done
           exit "$found"
-      # Both APKs must carry the native UniFFI library for every configured ABI, so a failed
-      # native build can never ship an app that crashes at its first cryptographic call.
+      # Both expected APKs must exist and carry libaegis_uniffi.so for exactly the three
+      # configured ABIs at their exact archive paths, so a failed native build can never ship
+      # an app that crashes at its first cryptographic call.
       - name: Native library check
-        working-directory: apps/android-app
         run: |
-          for apk in $(find app/build/outputs/apk -name '*.apk'); do
-            n="$(unzip -l "$apk" | grep -c 'lib/.*/libaegis_uniffi.so' || true)"
-            echo "$apk has $n native libraries"
-            test "$n" -eq 3
+          .github/scripts/check-apk-native-libs.sh \
+            apps/android-app/app/build/outputs/apk/debug/app-debug.apk \
+            apps/android-app/app/build/outputs/apk/release/app-release-unsigned.apk
+      # Negative control: the guard must fail for a missing artifact, a missing library and an
+      # extra ABI copy, otherwise the check above proves nothing.
+      - name: Native library check self-test
+        run: |
+          t="$(mktemp -d)"
+          debug=apps/android-app/app/build/outputs/apk/debug/app-debug.apk
+          cp "$debug" "$t/missing-lib.apk"
+          zip -q -d "$t/missing-lib.apk" lib/x86_64/libaegis_uniffi.so
+          cp "$debug" "$t/extra-abi.apk"
+          mkdir -p "$t/lib/x86"
+          unzip -q -o -j "$debug" lib/x86_64/libaegis_uniffi.so -d "$t/lib/x86"
+          (cd "$t" && zip -q extra-abi.apk lib/x86/libaegis_uniffi.so)
+          for bad in "$t/missing-lib.apk" "$t/extra-abi.apk" "$t/does-not-exist.apk"; do
+            if .github/scripts/check-apk-native-libs.sh "$bad"; then
+              echo "guard accepted a bad artifact: $bad" >&2
+              exit 1
+            fi
           done
+          echo "guard rejected all three bad artifacts"

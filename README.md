@@ -14,7 +14,7 @@ Third-party components remain subject to their respective licenses.
 
 See [LICENSE](LICENSE) for applicable terms.
 
-[![CI](https://github.com/AlexC3105/AEGIS-Portfolio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlexC3105/AEGIS-Portfolio/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/AlexC3105/AEGIS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlexC3105/AEGIS/actions/workflows/ci.yml?query=branch%3Amain)
 
 **AEGIS: Authenticated Electronic Global Identity System**
 
@@ -140,6 +140,8 @@ The Android screenshots come from an emulator. Approval there uses the device cr
 Requirements: Rust 1.95.0, bash, curl, sqlite3, awk, grep, sed and mktemp. No Android SDK, emulator or adb is needed.
 
 ```bash
+git clone https://github.com/AlexC3105/AEGIS.git
+cd AEGIS
 scripts/demo/run-demo.sh
 ```
 
@@ -222,19 +224,21 @@ Details: [Android](docs/android.md).
 
 ## Validation evidence
 
-The categories below are kept apart on purpose. Only the first and the last can be reproduced from this repository.
+The categories below are kept apart on purpose and are not added together. Everything except the review probes can be reproduced from this repository.
 
 | Category | What it covers | Result |
 | --- | --- | --- |
 | Bundled tests in this edition | `cargo test --workspace --locked` across crypto-core, aegis-uniffi, the demo backend security suite, the console, partner-sim and device-sim | `105` tests passing |
 | Bundled demonstration harness | `scripts/demo/run-demo.sh`, Scenarios A to G | `32` checks, 0 mismatches |
-| Bundled Android tests | JVM unit tests in debug and release variants, Android lint | `40` tests in each of the debug and release variants (2 host UniFFI tests run only when a desktop JNA dispatch library is configured and are skipped otherwise), lint `0` errors |
-| Browser checks | Headless Chrome drives Scenarios A, B, C, E and F in the console and runs axe-core | `92` checks, `0` serious or critical axe violations in `13` states |
-| Review probes | AI-assisted reviews in separate sessions with runtime probes against this edition. Probe scripts are not included. | `One review session: no P0 or P1 findings. One P2 and four P3 findings were corrected or documented.` |
+| Bundled Android tests | One JVM unit test suite of `40` tests, run in both the debug and release variants (the same tests, not separate coverage), plus Android lint | In hosted CI and a fresh clone, 38 run and pass and 2 host UniFFI tests are skipped because they need a desktop JNA dispatch library. With that library configured, all 40 pass. Lint `0` errors. |
+| Browser checks | Headless Chrome drives Scenarios A, B, C, E and F in the partner console | `92` checks passing. axe-core 4.14.1 ran over `13` console page states and reported `0` violations at any impact level. This is an automated check, not a manual accessibility audit. |
+| Review probes | One AI-assisted review in a separate session, with runtime probes against this edition. It is not an external professional audit. Probe scripts are not included. | No P0 or P1 findings. One P2 and four P3 findings were corrected or documented. |
 | Hosted CI | `.github/workflows/ci.yml` on GitHub-hosted Ubuntu runners | The badge above shows the result for the latest commit. Recorded runs, including failed ones and their causes, are listed in [docs/testing.md](docs/testing.md). |
 
 Concurrency tests in the demo backend suite print one-line `DEMO|...` summaries with measured counts, for example
-concurrent replay of one challenge (`20 decisions, 300 replay denials, 0 server errors`) and revocation racing verification (`80 rounds, 0 verified after a committed revocation, 0 server errors`).
+concurrent replay of one challenge (20 rounds of 16 simultaneous submissions, 320 submissions in total: 20 decisions, 300 replay
+denials, 0 server errors) and revocation racing verification (80 separate rounds, 40 with administrator revocation and 40 with
+device-signed revocation: 0 verified after a committed revocation, 0 server errors).
 See [testing](docs/testing.md).
 
 ## Security boundaries
