@@ -111,4 +111,12 @@ and every action pinned to a commit SHA.
 | `console` | Rust 1.95.0, axe-core 4.14.1 fetched and checked against a pinned integrity value, browser check with the runner's Chrome |
 | `android` | Temurin 21, the runner's Android SDK, NDK 27.1.12297006, `cargo-ndk` 4.1.2, synthetic `local.properties` from a fresh `init-dev`, bindings, native libraries, unit tests in both variants, lint, debug and release builds, and a scan of the release dex for partner and admin routes or credential names |
 
-Latest recorded run: 46196051843 on commit `13ebea3`, all three jobs passed. The first run, 46194600399 on `b3dd50d`, failed in the demonstration harness because one check compared the sqlite3 exit code, which is 1 on macOS and 19 on Linux. The check now requires a non-zero exit, the trigger message and an unchanged row.
+Recorded hosted runs:
+
+| Run | Commit | Result | Cause and action |
+| --- | --- | --- | --- |
+| 46194600399 | `b3dd50d` | failed | A harness check compared the sqlite3 exit code, which is 1 on macOS and 19 on Linux. The check now requires a non-zero exit, the trigger message and an unchanged row. |
+| 46196051843 | `13ebea3` | passed | All three jobs |
+| 46197367886 | `9d58bb5` | failed | The browser check gave Chrome only 10 s to publish its DevTools port on a cold runner. The wait is now up to 60 s with a clear error. Product code was unchanged. |
+
+The badge in the README shows the result for the latest commit.

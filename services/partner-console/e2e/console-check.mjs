@@ -158,8 +158,14 @@ async function launchChrome() {
     "--disable-component-update", "--hide-scrollbars", "about:blank",
   ], {});
   const portFile = path.join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100);
-  const port = fs.readFileSync(portFile, "utf8").split("\n")[0].trim();
+  // A cold hosted runner can take well over 10 s to start Chrome. Wait up to 60 s for the
+  // DevTools port file to exist and contain a port, then fail with a clear message.
+  let port = "";
+  for (let i = 0; i < 600 && !port; i++) {
+    if (fs.existsSync(portFile)) port = fs.readFileSync(portFile, "utf8").split("\n")[0].trim();
+    if (!port) await sleep(100);
+  }
+  if (!port) throw new Error("Chrome did not publish a DevTools port within 60 s");
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === "page");
   cdp = await Cdp.connect(page.webSocketDebuggerUrl);
